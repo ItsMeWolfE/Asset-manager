@@ -1,5 +1,6 @@
 // Release history, newest first. Preserved from 2.4.1 with 3.0.0 prepended.
 export const CHANGELOG = [
+{version:"v4.1.3",title:"Sale columns ignored in Prices",description:"Prices no longer reads a sale column. A supplier sheet with a regular price beside a sale price used to pick the sale one; now any column headed as a sale is skipped and the regular price is used."},
 {version:"v4.1.2",title:"Prices without headings",description:"Prices now reads a list of barcodes beside prices that has no heading row, pasted or uploaded, the way Stock already did. Before, it stopped with an error saying it could not find the item-code and price columns."},
 {version:"v4.1.1",title:"Pasted lists without tabs",description:"A list pasted with spaces between the barcode and the name, instead of a tab, now splits into columns. Before, each line stayed one cell, so In stock, Out of stock and Custom wrote the barcode together with the name into column A."},
 {version:"v4.1.0",title:"Your own text in column B",description:"Spreadsheets has a fourth output, Custom, beside Prices, Stock and Dragon: it writes whatever text you type into column B next to every item code. Stock's two switches became one Column B switch: Stock column reads it from the file, and In stock (10) and Out of stock (9) write that value on every row."},

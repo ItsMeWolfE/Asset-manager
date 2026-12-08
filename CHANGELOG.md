@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.1.3 - 2026-12-08
+
+**Sale columns ignored in Prices**
+
+Prices no longer reads a sale column. A supplier sheet with a regular price beside a sale price used to pick the sale one; now any column headed as a sale is skipped and the regular price is used.
+
 ## 4.1.2 - 2026-11-08
 
 **Prices without headings**
