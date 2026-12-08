@@ -342,6 +342,17 @@ export const STOCK_WORKER_SRC = String.raw`
     };
   }
 
+  /**
+   * A heading that names a sale. The price fixer's own scorer refuses these
+   * outright, so a sheet that heads a column מחיר מבצע is never priced from
+   * it; this is the same refusal for the by-content fallback, which would
+   * otherwise pick that column up again as soon as no other heading matched.
+   */
+  function namesSale(text) {
+    var heading = normalize(text);
+    return heading.includes("מבצע") || heading.includes("sale");
+  }
+
   /** A price as the price fixer writes it: currency, spaces and thousands separators gone. */
   function looksLikePrice(text) {
     return /^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(bareNumber(text));
@@ -372,10 +383,12 @@ export const STOCK_WORKER_SRC = String.raw`
         var codes = 0;
         var prices = 0;
         var width = 0;
+        var top = "";
 
         for (var row = range.s.r; row <= lastRow; row += 1) {
           var text = cellText(sheet[utils.encode_cell({ r: row, c: column })], "scan").trim();
           if (!text) continue;
+          if (!filled) top = text;
           filled += 1;
           width += text.length;
           if (looksLikeCode(text)) codes += 1;
@@ -383,7 +396,10 @@ export const STOCK_WORKER_SRC = String.raw`
         }
 
         if (filled) {
-          columns.push({ colIndex: column, filled: filled, code: codes / filled, price: prices / filled, width: width / filled });
+          columns.push({
+            colIndex: column, filled: filled, code: codes / filled,
+            price: prices / filled, width: width / filled, sale: namesSale(top),
+          });
         }
       }
 
@@ -395,7 +411,7 @@ export const STOCK_WORKER_SRC = String.raw`
       if (!item) return;
 
       var candidates = columns.filter(function (column) {
-        return column.colIndex !== item.colIndex && column.price >= CONFIDENT;
+        return column.colIndex !== item.colIndex && !column.sale && column.price >= CONFIDENT;
       });
       if (!candidates.length) return;
       var price = candidates[candidates.length - 1];
