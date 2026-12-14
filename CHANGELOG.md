@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.1.4 - 2026-12-14
+
+**Prices keeps the displayed price**
+
+Prices now writes each price the way the spreadsheet shows it. A sheet that displays 50 but stores 50.346666666666664 used to export the long number; it exports 50.
+
 ## 4.1.3 - 2026-12-08
 
 **Sale columns ignored in Prices**
