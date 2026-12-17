@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.3.1 - 2026-12-17
+
+**PSREF updates with the app**
+
+After an update, PSREF could keep showing the previous version's screen. It now updates together with the rest of the app.
+
 ## 4.3.0 - 2026-12-17
 
 **PSREF finds whole families**

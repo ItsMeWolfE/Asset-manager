@@ -1,8 +1,8 @@
 {
-  "version": "4.3.0",
+  "version": "4.3.1",
   "build": "dev",
   "built": "dev",
   "released": "2026-12-17",
-  "title": "PSREF finds whole families",
-  "notes": "PSREF now takes a whole list: type or paste any number of barcodes and model codes, or upload a spreadsheet, and every model found is lined up in one table with the rows that differ highlighted. Barcodes are found on their own, so the product line box is gone, and so is the Find or compare switch."
+  "title": "PSREF updates with the app",
+  "notes": "After an update, PSREF could keep showing the previous version's screen. It now updates together with the rest of the app."
 }

@@ -1,5 +1,6 @@
 // Release history, newest first. Preserved from 2.4.1 with 3.0.0 prepended.
 export const CHANGELOG = [
+{version:"v4.3.1",title:"PSREF updates with the app",description:"After an update, PSREF could keep showing the previous version's screen. It now updates together with the rest of the app."},
 {version:"v4.3.0",title:"PSREF finds whole families",description:"PSREF now takes a whole list: type or paste any number of barcodes and model codes, or upload a spreadsheet, and every model found is lined up in one table with the rows that differ highlighted. Barcodes are found on their own, so the product line box is gone, and so is the Find or compare switch."},
 {version:"v4.2.0",title:"PSREF lookup",description:"A new PSREF tool finds the full Lenovo specification for a model code, or for a barcode together with its product line, and can put two models side by side with the rows that differ highlighted. About is no longer in the side list; the i button at the top of the page opens it."},
 {version:"v4.1.4",title:"Prices keeps the displayed price",description:"Prices now writes each price the way the spreadsheet shows it. A sheet that displays 50 but stores 50.346666666666664 used to export the long number; it exports 50."},
