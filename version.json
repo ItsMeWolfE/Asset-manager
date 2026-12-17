@@ -1,8 +1,8 @@
 {
-  "version": "4.2.0",
+  "version": "4.3.0",
   "build": "dev",
   "built": "dev",
   "released": "2026-12-17",
-  "title": "PSREF lookup",
-  "notes": "A new PSREF tool finds the full Lenovo specification for a model code, or for a barcode together with its product line, and can put two models side by side with the rows that differ highlighted. About is no longer in the side list; the i button at the top of the page opens it."
+  "title": "PSREF finds whole families",
+  "notes": "PSREF now takes a whole list: type or paste any number of barcodes and model codes, or upload a spreadsheet, and every model found is lined up in one table with the rows that differ highlighted. Barcodes are found on their own, so the product line box is gone, and so is the Find or compare switch."
 }

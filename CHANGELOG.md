@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.3.0 - 2026-12-17
+
+**PSREF finds whole families**
+
+PSREF now takes a whole list: type or paste any number of barcodes and model codes, or upload a spreadsheet, and every model found is lined up in one table with the rows that differ highlighted. Barcodes are found on their own, so the product line box is gone, and so is the Find or compare switch.
+
 ## 4.2.0 - 2026-12-17
 
 **PSREF lookup**
