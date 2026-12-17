@@ -516,35 +516,35 @@ input[type="color"] {
 
 /* ---------- PSREF ---------------------------------------------------------- */
 
-.psref-inputs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
-@media (max-width: 640px) { .psref-inputs { grid-template-columns: minmax(0, 1fr); } }
-
-.psref-cards { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-block-end: 16px; }
-.psref-card { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
-.psref-card__img {
-  width: 96px; height: 96px; flex: none; object-fit: contain;
-  background: #fff; border-radius: var(--radius); border: 1px solid var(--bg-border);
-}
-.psref-card__text { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 0.8125rem; }
-.psref-card__name { font-weight: 700; color: var(--text-highlight); }
-.psref-compare-head { margin-block-start: 4px; }
+.psref-codes { font-size: 0.8125rem; min-height: 7.5em; resize: vertical; }
+.psref-controls { align-items: center; }
+.psref-failed { margin: 10px 0 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 5px; font-size: 0.8125rem; }
 
 .psref-scroll { overflow-x: auto; }
-.psref-table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
+.psref-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.8125rem; }
 .psref-table th, .psref-table td {
   padding: 7px 10px; vertical-align: top; text-align: start;
-  border-block-end: 1px solid var(--bg-border);
+  border-block-end: 1px solid var(--bg-border); background: var(--bg-surface);
 }
-.psref-table tbody th { width: 26%; font-weight: 600; color: var(--text-muted); }
-.psref-table thead th { color: var(--text-highlight); font-weight: 700; }
+.psref-table tbody th { width: 24%; font-weight: 600; color: var(--text-muted); }
 .psref-table td > div + div { margin-block-start: 3px; }
 .psref-table__group td {
   padding-block-start: 16px; font-size: 0.6875rem; font-weight: 700;
   letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted-dark);
 }
-.psref-table--compare tbody th { width: 22%; }
+.psref-col { font-weight: 700; color: var(--text-highlight); }
+.psref-col__line { font-size: 0.6875rem; font-weight: 400; color: var(--text-muted); }
+
+/* A family: every model gets a readable column, the labels stay in view while
+   the table scrolls sideways. */
+.psref-table--many td, .psref-table--many thead th { min-width: 11rem; }
+.psref-table--many tbody th, .psref-table--many thead th:first-child {
+  position: sticky; inset-inline-start: 0; z-index: 1; min-width: 10rem; width: 10rem;
+}
 .psref-table tr[data-diff="true"] td,
-.psref-table tr[data-diff="true"] th { background: color-mix(in srgb, var(--accent-main) 14%, transparent); }
+.psref-table tr[data-diff="true"] th {
+  background: color-mix(in srgb, var(--accent-main) 14%, var(--bg-surface));
+}
 .psref-table tr[data-diff="true"] th { color: var(--text-highlight); }
 
 /* The About button in the top bar shows when About is open. */

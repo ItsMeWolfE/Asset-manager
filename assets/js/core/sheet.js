@@ -9,12 +9,49 @@
 import { SHEET_WORKER_SRC } from '../vendor/sheet-worker-source.js';
 import { STOCK_WORKER_SRC } from '../vendor/stock-processor-source.js';
 
+// A third, read-only job: every worksheet back as rows of text, nothing
+// written. The PSREF tool uses it to pull codes out of an uploaded file. Item
+// codes are read the way the price and stock jobs read them, so a long barcode
+// stored as a number comes back whole rather than as 1.99E+11.
+const GRID_WORKER_SRC = `
+(function () {
+  "use strict";
+  var api = self.__sheet;
+  if (!api) return;
+  var base = self.onmessage;
+  self.onmessage = function (event) {
+    var data = event && event.data;
+    if (!data || data.tool !== "grid") { base(event); return; }
+    try {
+      self.postMessage({ type: "progress", progress: 20, status: "Reading spreadsheet" });
+      var workbook = api.readWorkbook(data.buffer);
+      var rows = [];
+      workbook.SheetNames.forEach(function (name) {
+        var sheet = workbook.Sheets[name];
+        if (!sheet || !sheet["!ref"]) return;
+        var range = api.utils.decode_range(sheet["!ref"]);
+        for (var r = range.s.r; r <= range.e.r; r++) {
+          var row = [];
+          for (var c = range.s.c; c <= range.e.c; c++) {
+            row.push(String(api.cellText(sheet[api.utils.encode_cell({ r: r, c: c })], "item") || "").trim());
+          }
+          rows.push(row);
+        }
+      });
+      self.postMessage({ type: "success", rows: rows });
+    } catch (error) {
+      self.postMessage({ type: "error", message: error instanceof Error ? error.message : String(error) });
+    }
+  };
+})();
+`;
+
 let blobUrl = null;
 
 function workerUrl() {
   if (blobUrl) return blobUrl;
   // Order matters: the stock half wraps the message handler the bundle installs.
-  const blob = new Blob([SHEET_WORKER_SRC, STOCK_WORKER_SRC], { type: 'text/javascript;charset=utf-8' });
+  const blob = new Blob([SHEET_WORKER_SRC, STOCK_WORKER_SRC, GRID_WORKER_SRC], { type: 'text/javascript;charset=utf-8' });
   blobUrl = URL.createObjectURL(blob);
   return blobUrl;
 }

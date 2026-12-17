@@ -135,7 +135,7 @@ const hasHeaderRow = (grid) => grid.some((row) =>
  * Pull a grid out of pasted HTML: the table with the most cells, unless that
  * one turns out to be a fragment of a table split across several.
  */
-function gridFromHtml(html) {
+export function gridFromHtml(html) {
   if (!html || !/<table[\s>]/i.test(html)) return null;
 
   const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -159,7 +159,7 @@ function gridFromHtml(html) {
 }
 
 /** Tab-separated clipboard text, as Excel and Sheets produce it. */
-function gridFromText(text) {
+export function gridFromText(text) {
   if (!text) return null;
   const rows = text.replace(/\r\n?/g, '\n').split('\n').map((line) => line.split('\t'));
   return normalizeGrid(rows);

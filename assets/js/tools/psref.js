@@ -1,167 +1,170 @@
-// PSREF - full Lenovo specs for a model code or barcode, alone or side by side.
+// PSREF - full Lenovo specs for one model, or a whole family side by side.
 //
-// The lookups themselves live in core/psref.js. This file is the panel: two
-// code fields (the second only when comparing), an optional product line beside
-// each one for barcodes, and the result as a table that can be copied.
+// One box takes the codes: typed, pasted from a sheet or a web page, or read
+// from an uploaded spreadsheet, exactly as the Spreadsheets tool reads them.
+// One code shows its specification; two or more are lined up in one table,
+// with the rows that differ highlighted. The lookups live in core/psref.js.
 
 import { h, icon, clear } from '../core/dom.js';
 import { t, tf } from '../core/i18n.js';
 import { pageHead, toast } from '../core/ui.js';
-import { loadStored, saveStored } from '../core/prefs.js';
-import { lookup, compareSpecs, PsrefError, normalizeCode, isBarcode } from '../core/psref.js';
+import { runSheetJob, isSpreadsheet } from '../core/sheet.js';
+import { gridFromHtml, gridFromText } from './sheets.js';
+import { codesFromGrid, lookup, compareMany, PsrefError } from '../core/psref.js';
 
-const MODE_KEY = 'asset-manager-psref-mode-v1';
-const isMode = (value) => value === 'find' || value === 'compare';
-
-/** What went wrong, in words the person can act on. */
-function describeError(error, label) {
-  if (!(error instanceof PsrefError)) return `${label}: ${error instanceof Error ? error.message : String(error)}`;
+/** Why one code could not be looked up, in words the person can act on. */
+function describeError(error) {
+  if (!(error instanceof PsrefError)) return error instanceof Error ? error.message : String(error);
   switch (error.kind) {
-    case 'empty':
-      return tf('{label}: enter a barcode or a model code.', { label });
-    case 'needLine':
-      return tf('{label}: PSREF cannot search by barcode. Enter the product line (for example LOQ Tower 17IAX10) or its machine type (for example 91AY) beside it.', { label });
-    case 'lineNotFound':
-      return tf('{label}: PSREF has no product line called "{line}".', { label, line: error.detail });
-    case 'barcodeNotInLine':
-      return tf('{label}: the barcode is not in that product line on PSREF ({detail}).', { label, detail: error.detail });
+    case 'barcodeNotFound':
+      return t('PSREF has no model with this barcode.');
     case 'notFound':
-      return tf('{label}: PSREF has no model {model}.', { label, model: error.detail });
+      return t('PSREF has no such model.');
     case 'network':
-      return tf('{label}: PSREF could not be reached. Check the connection and try again.', { label });
+      return t('PSREF could not be reached.');
     default:
-      return tf('{label}: PSREF answered with an error ({detail}).', { label, detail: error.detail });
+      return tf('PSREF answered with an error ({detail}).', { detail: error.detail });
   }
 }
 
-/** One spec value list as stacked lines; empty shows a dash. */
+/** One cell's values as stacked lines; nothing shows a dash. */
 function valueCell(values, extra = {}) {
   return h('td', { dir: 'auto', ...extra },
     values.length ? values.map((value) => h('div', null, value)) : h('span', { class: 'muted' }, '—'));
 }
 
-/** The model's picture, name and identifiers above its column. */
-function modelCard(spec) {
-  return h('div', { class: 'psref-card' },
-    spec.picture ? h('img', { class: 'psref-card__img', src: spec.picture, alt: spec.productName, loading: 'lazy' }) : null,
-    h('div', { class: 'psref-card__text' },
-      h('div', { class: 'psref-card__name' }, spec.productName),
-      h('div', { class: 'mono' }, spec.model),
-      spec.barcode ? h('div', { class: 'muted mono' }, `${t('Barcode')} ${spec.barcode}`) : null,
-      spec.announced ? h('div', { class: 'muted' }, `${t('Announced')} ${spec.announced}`) : null,
-      h('a', { href: spec.url, target: '_blank', rel: 'noopener noreferrer' }, t('Open in PSREF'))));
+/** A model's column heading: its code (linking to PSREF), line and barcode. */
+function modelHead(spec) {
+  return h('th', { scope: 'col', class: 'psref-col' },
+    h('a', { class: 'mono', href: spec.url, target: '_blank', rel: 'noopener noreferrer', title: t('Open in PSREF') }, spec.model),
+    h('div', { class: 'psref-col__line' }, spec.productName),
+    spec.barcode ? h('div', { class: 'psref-col__line mono' }, spec.barcode) : null);
 }
 
-/** Tab-separated text of what is on screen, ready to paste into a sheet. */
-function specToText(spec) {
-  const lines = [`${spec.productName}\t${spec.model}`];
-  for (const group of spec.groups) {
-    if (group.title) lines.push(group.title);
-    for (const row of group.rows) lines.push(`${row.name}\t${row.values.join(', ')}`);
-  }
-  return lines.join('\n');
-}
-
-function comparisonToText(a, b, result, onlyDiff) {
-  const lines = [`\t${a.model}\t${b.model}`];
-  for (const group of result.groups) {
+/** Tab-separated text of the table on screen, ready to paste into a sheet. */
+function tableText(specs, groups, onlyDiff) {
+  const lines = [['', ...specs.map((spec) => spec.model)].join('\t')];
+  for (const group of groups) {
     const rows = group.rows.filter((row) => !onlyDiff || row.differs);
     if (!rows.length) continue;
     if (group.title) lines.push(group.title);
-    for (const row of rows) lines.push(`${row.name}\t${row.a.join(', ')}\t${row.b.join(', ')}`);
+    for (const row of rows) lines.push([row.name, ...row.cells.map((cell) => cell.join(', '))].join('\t'));
   }
   return lines.join('\n');
 }
 
 export function createPsref(carried = null) {
-  let mode = loadStored(MODE_KEY, isMode, 'find');
-  let onlyDiff = false;
   let busy = false;
-  let result = null; // { kind: 'find', a } | { kind: 'compare', a, b, comparison }
+  let onlyDiff = carried?.onlyDiff ?? true;
+  let result = carried?.result ?? null; // { specs, failed: [{ code, reason }] }
+  let fileGrid = null; // rows read from an uploaded file, until the box is edited
+  let fileName = '';
 
-  const input = (value, placeholder, label, extraClass = '') => h('input', {
-    class: `input ${extraClass}`.trim(), type: 'text', value: value || '', placeholder, 'aria-label': label,
-    spellcheck: false, autocomplete: 'off', dir: 'auto',
-    onKeydown: (event) => { if (event.key === 'Enter') run(); },
+  const codesBox = h('textarea', {
+    class: 'textarea psref-codes', rows: '5', spellcheck: false, dir: 'auto',
+    placeholder: t('One code per line: model codes such as 83LY00BRIV, or barcodes. A table pasted from Excel, the content manager or a web page works too.'),
+    'aria-label': t('Codes'),
+    onPaste: (event) => {
+      // A table pasted from a web page arrives as HTML; read its cells, not
+      // its flattened text, so codes and names do not run together.
+      const grid = gridFromHtml(event.clipboardData?.getData('text/html'));
+      if (!grid) return;
+      event.preventDefault();
+      codesBox.value = grid.map((row) => row.join('\t')).join('\n');
+      forgetFile();
+      syncCount();
+    },
+    onInput: () => { forgetFile(); syncCount(); },
+    onKeydown: (event) => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) run(); },
   });
+  codesBox.value = carried?.codes ?? '';
 
-  const codeA = input(carried?.codeA, t('Barcode or model code'), t('First code'), 'mono');
-  const lineA = input(carried?.lineA, t('Product line (barcodes only)'), t('Product line for the first code'));
-  const codeB = input(carried?.codeB, t('Barcode or model code'), t('Second code'), 'mono');
-  const lineB = input(carried?.lineB, t('Product line (barcodes only)'), t('Product line for the second code'));
+  const fileInput = h('input', {
+    type: 'file', class: 'sr-only', accept: '.xlsx,.xls,.csv',
+    onChange: () => {
+      const file = fileInput.files?.[0];
+      fileInput.value = '';
+      if (file) readFile(file);
+    },
+  });
+  const uploadButton = h('button', { type: 'button', class: 'btn btn--ghost btn--sm', onClick: () => fileInput.click() },
+    icon('upload', 14), t('Upload spreadsheet'));
 
-  const rowB = h('div', { class: 'psref-inputs' },
-    h('label', { class: 'field' }, h('span', { class: 'field__label' }, t('Compare with')), codeB),
-    h('label', { class: 'field' }, h('span', { class: 'field__label' }, t('Product line')), lineB));
-
+  const countLine = h('span', { class: 'muted' });
   const runButton = h('button', { type: 'button', class: 'btn', onClick: () => run() });
   const errorBox = h('div', { class: 'error-text', role: 'alert' });
   const resultSlot = h('div', { class: 'stack' });
 
-  const modeButtons = new Map();
-  const modeSwitch = h('div', { class: 'segmented', role: 'group', 'aria-label': t('What to do') });
-  for (const [value, text, iconName] of [['find', 'Find', 'search'], ['compare', 'Find and compare', 'columns']]) {
-    const button = h('button', {
-      type: 'button',
-      'aria-pressed': String(mode === value),
-      onClick: () => { setMode(value); saveStored(MODE_KEY, value); },
-    }, icon(iconName, 14), t(text));
-    modeButtons.set(value, button);
-    modeSwitch.append(button);
+  function forgetFile() {
+    fileGrid = null;
+    fileName = '';
   }
 
-  function setMode(value) {
-    mode = value;
-    for (const [key, button] of modeButtons) button.setAttribute('aria-pressed', String(key === value));
-    rowB.hidden = value !== 'compare';
-    syncButton();
+  function currentCodes() {
+    const grid = fileGrid || gridFromText(codesBox.value) || [];
+    return codesFromGrid(grid);
   }
 
-  function syncButton() {
-    runButton.disabled = busy;
-    runButton.replaceChildren(icon('search', 14),
-      busy ? t('Searching PSREF…') : t(mode === 'compare' ? 'Compare' : 'Find'));
+  function syncCount() {
+    const count = currentCodes().length;
+    const where = fileName ? `${fileName} · ` : '';
+    countLine.textContent = count
+      ? where + (count === 1 ? t('1 code') : tf('{count} codes', { count }))
+      : '';
+    syncButton(count);
+  }
+
+  function syncButton(count = currentCodes().length) {
+    runButton.disabled = busy || !count;
+    runButton.replaceChildren(icon('search', 14), busy ? t('Searching PSREF…') : t('Look up'));
+  }
+
+  async function readFile(file) {
+    errorBox.textContent = '';
+    if (!isSpreadsheet(file)) { errorBox.textContent = t('Choose an XLSX, XLS or CSV file.'); return; }
+    try {
+      const buffer = await file.arrayBuffer();
+      const { rows } = await runSheetJob({ tool: 'grid', buffer }, [buffer]);
+      const codes = codesFromGrid(rows);
+      if (!codes.length) { errorBox.textContent = t('No barcodes or model codes were found in that file.'); return; }
+      // Only the codes are shown; the rest of the file is not needed.
+      codesBox.value = codes.join('\n');
+      fileGrid = rows;
+      fileName = file.name;
+      syncCount();
+    } catch (error) {
+      errorBox.textContent = error instanceof Error ? error.message : String(error);
+    }
   }
 
   async function run() {
     if (busy) return;
+    const codes = currentCodes();
+    if (!codes.length) return;
+
     errorBox.textContent = '';
-
-    const first = { code: codeA.value, line: lineA.value, label: t('First code') };
-    const second = { code: codeB.value, line: lineB.value, label: t('Second code') };
-    const wanted = mode === 'compare' ? [first, second] : [first];
-
-    // Catch the two mistakes that need no network before making any request.
-    for (const entry of wanted) {
-      const code = normalizeCode(entry.code);
-      if (!code) { errorBox.textContent = describeError(new PsrefError('empty'), entry.label); return; }
-      if (isBarcode(code) && !entry.line.trim()) {
-        errorBox.textContent = describeError(new PsrefError('needLine', code), entry.label);
-        return;
-      }
-    }
-
     busy = true;
     syncButton();
+
+    const specs = [];
+    const failed = [];
     try {
-      // One after the other: PSREF is a public site, and two lookups are quick.
-      const specs = [];
-      for (const entry of wanted) {
+      // One at a time: PSREF is a public site.
+      for (const [index, code] of codes.entries()) {
+        countLine.textContent = tf('Looking up {done} of {total}…', { done: index + 1, total: codes.length });
         try {
-          specs.push(await lookup(entry.code, entry.line));
+          const spec = await lookup(code);
+          if (!specs.some((known) => known.model === spec.model)) specs.push(spec);
         } catch (error) {
-          throw new Error(describeError(error, entry.label));
+          failed.push({ code, reason: describeError(error) });
+          if (error instanceof PsrefError && error.kind === 'network') break;
         }
       }
-      result = specs.length === 2
-        ? { kind: 'compare', a: specs[0], b: specs[1], comparison: compareSpecs(specs[0], specs[1]) }
-        : { kind: 'find', a: specs[0] };
+      result = { specs, failed };
       render();
-    } catch (error) {
-      errorBox.textContent = error instanceof Error ? error.message : String(error);
     } finally {
       busy = false;
-      syncButton();
+      syncCount();
     }
   }
 
@@ -174,106 +177,104 @@ export function createPsref(carried = null) {
     }
   }
 
-  function renderFind(spec) {
+  function renderTable(specs) {
+    const many = specs.length > 1;
+    const { groups, differences } = compareMany(specs);
+    const span = specs.length + 1;
+
     const body = h('tbody');
-    for (const group of spec.groups) {
-      if (group.title) body.append(h('tr', { class: 'psref-table__group' }, h('td', { colSpan: 2 }, group.title)));
-      for (const row of group.rows) body.append(h('tr', null, h('th', { scope: 'row', dir: 'auto' }, row.name), valueCell(row.values)));
+    let shown = 0;
+    for (const group of groups) {
+      const rows = group.rows.filter((row) => !many || !onlyDiff || row.differs);
+      if (!rows.length) continue;
+      if (group.title) body.append(h('tr', { class: 'psref-table__group' }, h('td', { colSpan: span }, group.title)));
+      for (const row of rows) {
+        shown += 1;
+        body.append(h('tr', { dataset: { diff: String(many && row.differs) } },
+          h('th', { scope: 'row', dir: 'auto' }, row.name), ...row.cells.map((cell) => valueCell(cell))));
+      }
+    }
+    if (!shown) body.append(h('tr', null, h('td', { colSpan: span, class: 'muted' }, t('Every model has the same specs.'))));
+
+    const filter = many
+      ? h('div', { class: 'segmented', role: 'group', 'aria-label': t('Rows shown') },
+        ...[[true, 'Differences only'], [false, 'All rows']].map(([value, text]) => h('button', {
+          type: 'button', 'aria-pressed': String(onlyDiff === value),
+          onClick: () => { onlyDiff = value; render(); },
+        }, t(text))))
+      : null;
+
+    let title = specs[0].productName;
+    if (many) {
+      title = differences === 1
+        ? tf('{models} models · 1 row differs', { models: specs.length })
+        : tf('{models} models · {count} rows differ', { models: specs.length, count: differences });
     }
 
     return h('section', { class: 'panel' },
       h('div', { class: 'panel__head' },
-        modelCard(spec),
-        h('button', { type: 'button', class: 'btn btn--ghost btn--sm', onClick: () => copy(specToText(spec)) },
-          icon('copy', 14), t('Copy table'))),
-      h('div', { class: 'psref-scroll' }, h('table', { class: 'psref-table' }, body)));
-  }
-
-  function renderCompare({ a, b, comparison }) {
-    const body = h('tbody');
-    let shown = 0;
-    for (const group of comparison.groups) {
-      const rows = group.rows.filter((row) => !onlyDiff || row.differs);
-      if (!rows.length) continue;
-      if (group.title) body.append(h('tr', { class: 'psref-table__group' }, h('td', { colSpan: 3 }, group.title)));
-      for (const row of rows) {
-        shown += 1;
-        body.append(h('tr', { dataset: { diff: String(row.differs) } },
-          h('th', { scope: 'row', dir: 'auto' }, row.name), valueCell(row.a), valueCell(row.b)));
-      }
-    }
-    if (!shown) body.append(h('tr', null, h('td', { colSpan: 3, class: 'muted' }, t('The two models have the same specs.'))));
-
-    const filterButtons = h('div', { class: 'segmented', role: 'group', 'aria-label': t('Rows shown') },
-      ...[[false, 'All rows'], [true, 'Differences only']].map(([value, text]) => h('button', {
-        type: 'button',
-        'aria-pressed': String(onlyDiff === value),
-        onClick: () => { onlyDiff = value; render(); },
-      }, t(text))));
-
-    return h('section', { class: 'panel' },
-      h('div', { class: 'psref-cards' }, modelCard(a), modelCard(b)),
-      h('div', { class: 'panel__head psref-compare-head' },
         h('div', null,
-          h('h2', { class: 'panel__title' }, comparison.differences === 1
-            ? t('1 row differs')
-            : tf('{count} rows differ', { count: comparison.differences })),
-          h('p', { class: 'panel__hint' }, t('Rows that differ are highlighted.'))),
+          h('h2', { class: 'panel__title' }, title),
+          h('p', { class: 'panel__hint' }, many ? t('Rows that differ are highlighted.') : specs[0].model)),
         h('div', { class: 'row' },
-          filterButtons,
-          h('button', { type: 'button', class: 'btn btn--ghost btn--sm', onClick: () => copy(comparisonToText(a, b, comparison, onlyDiff)) },
+          filter,
+          h('button', { type: 'button', class: 'btn btn--ghost btn--sm', onClick: () => copy(tableText(specs, groups, many && onlyDiff)) },
             icon('copy', 14), t('Copy table')))),
       h('div', { class: 'psref-scroll' },
-        h('table', { class: 'psref-table psref-table--compare' },
-          h('thead', null, h('tr', null,
-            h('th', null, ''), h('th', { class: 'mono' }, a.model), h('th', { class: 'mono' }, b.model))),
+        h('table', { class: `psref-table${many ? ' psref-table--many' : ''}` },
+          h('thead', null, h('tr', null, h('th', { scope: 'col' }, ''), ...specs.map(modelHead))),
           body)));
   }
 
   function render() {
     clear(resultSlot);
     if (!result) return;
-    resultSlot.append(result.kind === 'compare' ? renderCompare(result) : renderFind(result.a));
+    if (result.failed.length) {
+      resultSlot.append(h('section', { class: 'panel' },
+        h('h2', { class: 'panel__title' }, tf('{count} not found', { count: result.failed.length })),
+        h('ul', { class: 'psref-failed' }, ...result.failed.map((entry) =>
+          h('li', null, h('span', { class: 'mono' }, entry.code), ' — ', entry.reason)))));
+    }
+    if (result.specs.length) resultSlot.append(renderTable(result.specs));
   }
 
   const clearButton = h('button', {
     type: 'button', class: 'btn btn--danger btn--sm',
     onClick: () => {
-      for (const field of [codeA, lineA, codeB, lineB]) field.value = '';
+      codesBox.value = '';
+      forgetFile();
       errorBox.textContent = '';
       result = null;
       render();
+      syncCount();
     },
   }, icon('trash', 14), t('Clear'));
 
   const root = h('div', { class: 'stack' },
     h('div', { class: 'row row--between' },
-      pageHead('search', t('PSREF'), t('Full Lenovo specs for a barcode or model code, or two of them side by side.')),
+      pageHead('search', t('PSREF'), t('Full Lenovo specs for one model, or a whole family side by side.')),
       clearButton),
 
     h('section', { class: 'panel stack' },
-      h('div', { class: 'field' }, h('span', { class: 'field__label' }, t('What to do')), modeSwitch),
-      h('div', { class: 'psref-inputs' },
-        h('label', { class: 'field' }, h('span', { class: 'field__label' }, t('Code')), codeA),
-        h('label', { class: 'field' }, h('span', { class: 'field__label' }, t('Product line')), lineA)),
-      rowB,
-      h('p', { class: 'muted' }, t('A model code such as 83LY00BRIV is found directly. PSREF cannot search by barcode, so a barcode also needs its product line (for example Legion 5 15IRX10) or machine type (for example 83LY). The codes you enter are sent to Lenovo PSREF.')),
-      h('div', { class: 'row' }, runButton),
+      h('label', { class: 'field' },
+        h('span', { class: 'field__label' }, t('Codes')),
+        codesBox),
+      h('div', { class: 'row row--between psref-controls' },
+        h('div', { class: 'row' }, uploadButton, fileInput, countLine),
+        runButton),
       errorBox),
 
     resultSlot,
   );
 
-  setMode(mode);
-  if (carried?.result) { result = carried.result; onlyDiff = Boolean(carried.onlyDiff); render(); }
-
-  const fields = () => ({ codeA: codeA.value, lineA: lineA.value, codeB: codeB.value, lineB: lineB.value });
+  syncCount();
+  render();
 
   return {
     el: root,
-    getState() { return { ...fields(), result, onlyDiff }; },
+    getState() { return { codes: codesBox.value, result, onlyDiff }; },
     // The typed codes cross a reload; the result is quick to fetch again.
-    getPortableState() { return fields(); },
+    getPortableState() { return { codes: codesBox.value }; },
     destroy() {},
   };
 }

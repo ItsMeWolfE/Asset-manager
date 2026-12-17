@@ -16,7 +16,7 @@ const TOOLS = [
   { id: 'images', label: 'Images', description: 'Trim and convert product photos in bulk, or place one inside a fixed canvas.', icon: 'image', create: createImages },
   { id: 'cleaner', label: 'HTML Cleaner', description: 'Clean and normalize product-description HTML safely.', icon: 'fileText', create: createCleaner },
   { id: 'sheets', label: 'Spreadsheets', description: 'Item codes with prices or stock values, and Dragon exports, as the import expects them.', icon: 'table', create: createSheets },
-  { id: 'psref', label: 'PSREF', description: 'Full Lenovo specs for a barcode or model code, or two of them side by side.', icon: 'search', create: createPsref },
+  { id: 'psref', label: 'PSREF', description: 'Full Lenovo specs for one model, or a whole family side by side.', icon: 'search', create: createPsref },
   // Rarely needed, so it is not in the side list: a small button in the top bar
   // opens it, and #/about still works.
   { id: 'about', label: 'About', description: 'How each tool works, from start to finish.', icon: 'info', create: createAbout, inNav: false },

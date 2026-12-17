@@ -1,17 +1,13 @@
 // Lenovo PSREF lookups for the PSREF tool.
 //
 // PSREF's public JSON API answers cross-origin requests, so the browser talks to
-// it directly; nothing passes through a server of ours. Three endpoints are used:
+// it directly; nothing passes through a server of ours. Two endpoints are used:
 //
-//   Suggest   - the site's own search box. Finds a model code (MTM), a machine
-//               type or a product line, and returns the product key for it.
-//               It does not index barcodes.
-//   ShowModel - one product line's model table, one row per model, including
-//               the barcode column. The only place a barcode can be matched.
-//   SpecData  - the full specification of one model, grouped as on the site.
+//   SearchShowAll - the site's search, in its "Model Configurations" mode,
+//                   which also matches barcodes and returns the model code.
+//   SpecData      - the full specification of one model, grouped as on the site.
 
 const BASE = 'https://psref.lenovo.com';
-const PAGE_SIZE = 200;
 const BARCODE_COLUMN = 'EAN / UPC / JAN';
 
 /** A lookup that failed for a reason the person can act on. */
@@ -51,67 +47,26 @@ async function getJSON(path) {
   }
 }
 
-async function suggest(keyword) {
-  const json = await getJSON(`/api/search/DefinitionFilterAndSearch/Suggest?kw=${encodeURIComponent(keyword)}`);
-  return Array.isArray(json?.data) ? json.data : [];
-}
+/**
+ * The model code (MTM) for a barcode. PSREF's ordinary search does not index
+ * barcodes; its "Model Configurations" search (search_rule 1) does, and lists
+ * each matching model with its barcode beside it.
+ */
+export async function modelForBarcode(barcode) {
+  const query = new URLSearchParams({ searchtext: barcode, search_rule: '1', keyword_highlighting: '0' });
+  const json = await getJSON(`/api/search/DefinitionFilterAndSearch/SearchShowAll?${query}`);
+  const data = json?.data || {};
+  const products = [...(data.alive?.product_array || []), ...(data.withdrawn?.product_array || [])];
 
-/** The product key for a product line name or machine type, e.g. "LOQ Tower 17IAX10" or "91AY". */
-export async function findProductKey(line) {
-  const hits = await suggest(line.trim());
-  const hit = hits.find((entry) => entry.ProductKey);
-  if (!hit) throw new PsrefError('lineNotFound', line);
-  return { key: hit.ProductKey, name: hit.ProductName || hit.ProductKey };
-}
-
-/** Every model in one product line, as objects keyed by the table's column names. */
-export async function productModels(productKey) {
-  const models = [];
-  let columns = null;
-
-  for (let page = 1; page < 50; page += 1) {
-    const query = new URLSearchParams({
-      pageindex: String(page),
-      pagesize: String(PAGE_SIZE),
-      product_key: productKey,
-      filter: '[]',
-      search: '',
-      search_rule: '1',
-      orderby: '',
-      In_positive_or_reverse_order: '0',
-      filter_option: '',
-      mt: '',
-      vertical: 'true',
-    });
-    const json = await getJSON(`/api/search/DefinitionFilterAndSearch/ShowModel?${query}`);
-    const data = json?.data;
-    if (!data) break;
-
-    // Only the first page is guaranteed to carry the column names.
-    if (Array.isArray(data.cols) && data.cols.length) columns = data.cols;
-    const rows = Array.isArray(data.rows) ? data.rows : [];
-    if (!columns) break;
-
-    for (const row of rows) {
-      models.push(Object.fromEntries(columns.map((name, index) => [name, row[index]])));
+  for (const product of products) {
+    for (const fields of product?.product_info?.ph || []) {
+      const value = (name) => (fields.find((field) => field.field === name)?.value ?? '');
+      if (String(value(BARCODE_COLUMN)).split(/[\s,;/]+/).includes(barcode) && value('Model')) {
+        return normalizeCode(value('Model'));
+      }
     }
-    if (!rows.length || models.length >= Number(data.total || 0)) break;
   }
-
-  return models;
-}
-
-/** The model code (MTM) whose barcode column holds `barcode`, inside one product line. */
-export async function findModelByBarcode(barcode, line) {
-  const product = await findProductKey(line);
-  const models = await productModels(product.key);
-
-  const match = models.find((model) => String(model[BARCODE_COLUMN] ?? '')
-    .split(/[\s,;/]+/)
-    .includes(barcode));
-
-  if (!match) throw new PsrefError('barcodeNotInLine', `${barcode} / ${product.name}`);
-  return normalizeCode(match.Model);
+  throw new PsrefError('barcodeNotFound', barcode);
 }
 
 /** PSREF values may hold markup (links, line breaks); the tool shows plain text. */
@@ -177,42 +132,68 @@ export async function getSpec(model) {
   return parseSpec(json, model);
 }
 
+// ---------------------------------------------------------------------------
+// Lists: many codes at once, pasted or read from a spreadsheet
+// ---------------------------------------------------------------------------
+
+const BIDI = /[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+
+/** A Lenovo model code (MTM): letters and digits mixed, eight to twelve long. */
+export function isModelCode(code) {
+  return /^(?=.*[A-Z])(?=.*\d)[0-9A-Z]{8,12}$/.test(code);
+}
+
 /**
- * Full specs for a model code, or for a barcode together with its product line.
- * A barcode without a line cannot be found: PSREF's search does not index them.
+ * Pull the codes out of a pasted or uploaded table: at most one per row - a
+ * barcode or a model code, wherever it sits in the row, as a whole cell or as
+ * the first word of one - so names, prices and headings around it are ignored.
+ * Repeated codes are kept once.
  */
-export async function lookup(rawCode, rawLine = '') {
+export function codesFromGrid(grid) {
+  const found = [];
+  for (const row of grid || []) {
+    const cells = (Array.isArray(row) ? row : [row])
+      .map((cell) => String(cell ?? '').replace(BIDI, '').trim())
+      .filter(Boolean);
+
+    let code = '';
+    for (const cell of cells) {
+      for (const piece of [cell, cell.split(/\s+/)[0]]) {
+        const candidate = normalizeCode(piece);
+        if (isBarcode(candidate) || isModelCode(candidate)) { code = candidate; break; }
+      }
+      if (code) break;
+    }
+    if (code && !found.includes(code)) found.push(code);
+  }
+  return found;
+}
+
+/** Full specs for a model code or a barcode. */
+export async function lookup(rawCode) {
   const code = normalizeCode(rawCode);
   if (!code) throw new PsrefError('empty');
-
-  let model = code;
-  if (isBarcode(code)) {
-    const line = String(rawLine ?? '').trim();
-    if (!line) throw new PsrefError('needLine', code);
-    model = await findModelByBarcode(code, line);
-  }
-
+  const model = isBarcode(code) ? await modelForBarcode(code) : code;
   const spec = await getSpec(model);
   return { ...spec, query: code };
 }
 
 /**
- * Line two specs up row by row. Rows are matched by group and name; a row only
- * one model has is kept, with nothing on the other side.
+ * Line any number of specs up row by row. Rows are matched by group and name;
+ * a row only some models have shows nothing for the others. A row differs when
+ * any two models disagree on it.
  */
-export function compareSpecs(a, b) {
+export function compareMany(specs) {
   const key = (group, row) => `${group.title}\u0000${row.name}`;
-  const valuesOf = (spec) => {
+  const lookups = specs.map((spec) => {
     const map = new Map();
     for (const group of spec.groups) for (const row of group.rows) map.set(key(group, row), row.values);
     return map;
-  };
-  const aValues = valuesOf(a);
-  const bValues = valuesOf(b);
+  });
 
   const groups = [];
   const seen = new Set();
-  const place = (spec) => {
+  for (const spec of specs) {
     for (const group of spec.groups) {
       let target = groups.find((entry) => entry.title === group.title);
       if (!target) { target = { title: group.title, rows: [] }; groups.push(target); }
@@ -220,19 +201,12 @@ export function compareSpecs(a, b) {
         const id = key(group, row);
         if (seen.has(id)) continue;
         seen.add(id);
-        const left = aValues.get(id) || [];
-        const right = bValues.get(id) || [];
-        target.rows.push({
-          name: row.name,
-          a: left,
-          b: right,
-          differs: left.join('\n') !== right.join('\n'),
-        });
+        const cells = lookups.map((map) => map.get(id) || []);
+        const first = cells[0].join('\n');
+        target.rows.push({ name: row.name, cells, differs: cells.some((cell) => cell.join('\n') !== first) });
       }
     }
-  };
-  place(a);
-  place(b);
+  }
 
   return { groups, differences: groups.reduce((sum, group) => sum + group.rows.filter((row) => row.differs).length, 0) };
 }
