@@ -220,6 +220,8 @@ export const he = {
     "PSREF": "PSREF",
     "PSREF answered with an error ({detail}).": "PSREF החזיר שגיאה ({detail}).",
     "PSREF could not be reached.": "אין גישה ל-PSREF.",
+    "After an update, PSREF could keep showing the previous version's screen. It now updates together with the rest of the app.": "אחרי עדכון, PSREF יכול היה להמשיך להציג את המסך של הגרסה הקודמת. עכשיו הוא מתעדכן יחד עם שאר האפליקציה.",
+    "PSREF updates with the app": "PSREF מתעדכן יחד עם האפליקציה",
     "PSREF finds whole families": "PSREF מוצא משפחות שלמות",
     "PSREF has no model with this barcode.": "אין ב-PSREF דגם עם הברקוד הזה.",
     "PSREF has no such model.": "אין ב-PSREF דגם כזה.",
