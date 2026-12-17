@@ -513,3 +513,36 @@ input[type="color"] {
 /* In a labelled field a switch keeps its own width instead of stretching. */
 .field > .segmented { align-self: flex-start; }
 .custom-text { max-width: 420px; }
+
+/* ---------- PSREF ---------------------------------------------------------- */
+
+.psref-inputs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+@media (max-width: 640px) { .psref-inputs { grid-template-columns: minmax(0, 1fr); } }
+
+.psref-cards { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-block-end: 16px; }
+.psref-card { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
+.psref-card__img {
+  width: 96px; height: 96px; flex: none; object-fit: contain;
+  background: #fff; border-radius: var(--radius); border: 1px solid var(--bg-border);
+}
+.psref-card__text { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 0.8125rem; }
+.psref-card__name { font-weight: 700; color: var(--text-highlight); }
+.psref-compare-head { margin-block-start: 4px; }
+
+.psref-scroll { overflow-x: auto; }
+.psref-table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
+.psref-table th, .psref-table td {
+  padding: 7px 10px; vertical-align: top; text-align: start;
+  border-block-end: 1px solid var(--bg-border);
+}
+.psref-table tbody th { width: 26%; font-weight: 600; color: var(--text-muted); }
+.psref-table thead th { color: var(--text-highlight); font-weight: 700; }
+.psref-table td > div + div { margin-block-start: 3px; }
+.psref-table__group td {
+  padding-block-start: 16px; font-size: 0.6875rem; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted-dark);
+}
+.psref-table--compare tbody th { width: 22%; }
+.psref-table tr[data-diff="true"] td,
+.psref-table tr[data-diff="true"] th { background: color-mix(in srgb, var(--accent-main) 14%, transparent); }
+.psref-table tr[data-diff="true"] th { color: var(--text-highlight); }

@@ -20,6 +20,7 @@ const ICON_MAP = {
   Archive: 'archive',
   Settings: 'settings',
   Refresh: 'refresh',
+  Search: 'search',
 };
 
 function renderGroup(group) {

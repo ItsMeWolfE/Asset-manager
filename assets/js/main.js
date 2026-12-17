@@ -9,12 +9,14 @@ import { initUpdates, refreshUpdateBanner } from './core/update.js';
 import { createImages } from './tools/images.js';
 import { createCleaner } from './tools/cleaner.js';
 import { createSheets } from './tools/sheets.js';
+import { createPsref } from './tools/psref.js';
 import { createAbout } from './tools/about.js';
 
 const TOOLS = [
   { id: 'images', label: 'Images', description: 'Trim and convert product photos in bulk, or place one inside a fixed canvas.', icon: 'image', create: createImages },
   { id: 'cleaner', label: 'HTML Cleaner', description: 'Clean and normalize product-description HTML safely.', icon: 'fileText', create: createCleaner },
   { id: 'sheets', label: 'Spreadsheets', description: 'Item codes with prices or stock values, and Dragon exports, as the import expects them.', icon: 'table', create: createSheets },
+  { id: 'psref', label: 'PSREF', description: 'Full Lenovo specs for a barcode or model code, or two of them side by side.', icon: 'search', create: createPsref },
   { id: 'about', label: 'About', description: 'How each tool works, from start to finish.', icon: 'info', create: createAbout },
 ];
 
