@@ -546,3 +546,6 @@ input[type="color"] {
 .psref-table tr[data-diff="true"] td,
 .psref-table tr[data-diff="true"] th { background: color-mix(in srgb, var(--accent-main) 14%, transparent); }
 .psref-table tr[data-diff="true"] th { color: var(--text-highlight); }
+
+/* The About button in the top bar shows when About is open. */
+.topbar .btn--icon[aria-current="page"] { color: var(--accent-main); }

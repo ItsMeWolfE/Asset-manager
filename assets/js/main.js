@@ -17,7 +17,9 @@ const TOOLS = [
   { id: 'cleaner', label: 'HTML Cleaner', description: 'Clean and normalize product-description HTML safely.', icon: 'fileText', create: createCleaner },
   { id: 'sheets', label: 'Spreadsheets', description: 'Item codes with prices or stock values, and Dragon exports, as the import expects them.', icon: 'table', create: createSheets },
   { id: 'psref', label: 'PSREF', description: 'Full Lenovo specs for a barcode or model code, or two of them side by side.', icon: 'search', create: createPsref },
-  { id: 'about', label: 'About', description: 'How each tool works, from start to finish.', icon: 'info', create: createAbout },
+  // Rarely needed, so it is not in the side list: a small button in the top bar
+  // opens it, and #/about still works.
+  { id: 'about', label: 'About', description: 'How each tool works, from start to finish.', icon: 'info', create: createAbout, inNav: false },
 ];
 
 // Where the six-tool addresses of 3.x land now that there are four. Bookmarks
@@ -35,6 +37,7 @@ const LEGACY_IDS = {
 const DEFAULT_TOOL = 'images';
 
 let current = null;
+let aboutButton = null;
 let currentId = null;
 
 // Work in progress belonging to tools that are not mounted right now.
@@ -150,6 +153,8 @@ function mount(id, { focus = false, force = false, hint = null } = {}) {
     if (key === tool.id) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   }
+  if (tool.id === 'about') aboutButton?.setAttribute('aria-current', 'page');
+  else aboutButton?.removeAttribute('aria-current');
 
   // Focus moves for screen-reader and keyboard users, but `preventScroll` is
   // essential: focusing the panel otherwise scrolls it to the top of the
@@ -177,6 +182,7 @@ function buildNav() {
     h('div', { class: 'nav__label' }, t('Asset tools')));
 
   for (const tool of TOOLS) {
+    if (tool.inNav === false) continue;
     const button = h('button', {
       type: 'button',
       class: 'nav__item',
@@ -328,6 +334,12 @@ function boot() {
 
   const prefsPopover = buildPrefs();
 
+  aboutButton = h('button', {
+    type: 'button', class: 'btn btn--icon',
+    'aria-label': t('About'), title: t('About'),
+    onClick: () => { window.location.hash = '#/about'; },
+  }, icon('info', 18));
+
   const shell = h('div', { class: 'shell' },
     h('header', { class: 'topbar' },
       h('div', { class: 'topbar__brand' },
@@ -336,6 +348,7 @@ function boot() {
           h('div', { class: 'topbar__title' }, 'Asset Manager'),
           h('div', { class: 'topbar__ver' }, `v${APP_VERSION}`))),
       h('div', { class: 'topbar__spacer' }),
+      aboutButton,
       prefsPopover.el),
 
     h('div', { class: 'update-slot', style: { padding: '0 16px' } }),
@@ -378,6 +391,8 @@ function rebuildNavLabels() {
   }
   document.querySelector('.nav')?.setAttribute('aria-label', t('Application navigation'));
   document.querySelector('.nav__label')?.replaceChildren(t('Asset tools'));
+  aboutButton?.setAttribute('aria-label', t('About'));
+  aboutButton?.setAttribute('title', t('About'));
 }
 
 boot();
