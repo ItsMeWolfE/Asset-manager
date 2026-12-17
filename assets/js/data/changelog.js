@@ -1,5 +1,6 @@
 // Release history, newest first. Preserved from 2.4.1 with 3.0.0 prepended.
 export const CHANGELOG = [
+{version:"v4.2.0",title:"PSREF lookup",description:"A new PSREF tool finds the full Lenovo specification for a model code, or for a barcode together with its product line, and can put two models side by side with the rows that differ highlighted. About is no longer in the side list; the i button at the top of the page opens it."},
 {version:"v4.1.4",title:"Prices keeps the displayed price",description:"Prices now writes each price the way the spreadsheet shows it. A sheet that displays 50 but stores 50.346666666666664 used to export the long number; it exports 50."},
 {version:"v4.1.3",title:"Sale columns ignored in Prices",description:"Prices no longer reads a sale column. A supplier sheet with a regular price beside a sale price used to pick the sale one; now any column headed as a sale is skipped and the regular price is used."},
 {version:"v4.1.2",title:"Prices without headings",description:"Prices now reads a list of barcodes beside prices that has no heading row, pasted or uploaded, the way Stock already did. Before, it stopped with an error saying it could not find the item-code and price columns."},

@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.2.0 - 2026-12-17
+
+**PSREF lookup**
+
+A new PSREF tool finds the full Lenovo specification for a model code, or for a barcode together with its product line, and can put two models side by side with the rows that differ highlighted. About is no longer in the side list; the i button at the top of the page opens it.
+
 ## 4.1.4 - 2026-12-14
 
 **Prices keeps the displayed price**

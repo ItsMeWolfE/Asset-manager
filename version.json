@@ -1,8 +1,8 @@
 {
-  "version": "4.1.4",
+  "version": "4.2.0",
   "build": "dev",
   "built": "dev",
-  "released": "2026-12-14",
-  "title": "Prices keeps the displayed price",
-  "notes": "Prices now writes each price the way the spreadsheet shows it. A sheet that displays 50 but stores 50.346666666666664 used to export the long number; it exports 50."
+  "released": "2026-12-17",
+  "title": "PSREF lookup",
+  "notes": "A new PSREF tool finds the full Lenovo specification for a model code, or for a barcode together with its product line, and can put two models side by side with the rows that differ highlighted. About is no longer in the side list; the i button at the top of the page opens it."
 }
